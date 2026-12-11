@@ -22,7 +22,7 @@ export function PasswordField(props: Omit<TextFieldProps, 'type' | 'suffix'>) {
 
 export function GoogleButton({ onClick, loading, label = 'Continue with Google' }: { onClick: () => void; loading?: boolean; label?: string }) {
   return (
-    <Button variant="secondary" block size="lg" onClick={onClick} loading={loading} icon={<GoogleGlyph />}>
+    <Button type="button" variant="secondary" block size="lg" onClick={onClick} loading={loading} icon={<GoogleGlyph />}>
       {label}
     </Button>
   );

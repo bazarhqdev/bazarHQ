@@ -107,7 +107,7 @@ export function ProductArt({
   iconScale?: number;
   style?: CSSProperties;
 }) {
-  if (url) return <img src={url} alt="" className={cn('h-full w-full object-cover', rounded, className)} style={style} />;
+  if (url) return <img src={url} alt="" className={cn('block object-cover', rounded, className)} style={style} />;
   const [bg, fg] = PALETTES[hash(name) % PALETTES.length]!;
   return (
     <div

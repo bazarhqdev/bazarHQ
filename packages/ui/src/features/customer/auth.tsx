@@ -140,9 +140,14 @@ export function CustomerLogin({
         onClick={async () => {
           setGoogle(true);
           try {
-            const s = await services.auth.signInWithGoogle('customer');
-            setSession(s);
-            navigate(routeAfter(s, next), { replace: true });
+            if (services.auth.startNativeGoogleOAuth) {
+              await services.auth.startNativeGoogleOAuth('customer');
+              setGoogle(false); // NativeBridge completes the callback and updates session
+            } else {
+              const s = await services.auth.signInWithGoogle('customer');
+              setSession(s);
+              navigate(routeAfter(s, next), { replace: true });
+            }
           } catch (err) {
             setError({ tone: 'danger', text: `${errorMessage(err)} You can still sign in with email and password.` });
             setGoogle(false);

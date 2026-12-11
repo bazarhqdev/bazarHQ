@@ -285,7 +285,7 @@ function SettingsBody({ store }: { store: Store }) {
         block
         icon={<LogOut className="size-4" aria-hidden />}
         onClick={async () => {
-          await nativeSignOutCleanup();
+          await nativeSignOutCleanup((token) => services.notifications.unregisterDevice(token));
           await signOut();
           navigate(paths.login, { replace: true });
         }}

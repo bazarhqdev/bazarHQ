@@ -134,6 +134,10 @@ export interface AuthService {
   signIn(email: string, password: string): Promise<Session>;
   /** FR-M-05 / FR-C-30: the server assigns the role for the signup flow used; OAuth accounts skip email verification. */
   signInWithGoogle(accountType?: 'merchant' | 'customer'): Promise<Session>;
+  /** Native-only: starts Google OAuth in the system browser without blocking the sign-in screen. */
+  startNativeGoogleOAuth?(accountType?: 'merchant' | 'customer'): Promise<void>;
+  /** Native-only: exchanges an OAuth PKCE code after a validated app deep link. */
+  completeNativeGoogleOAuth?(url: string): Promise<Session | null>;
   /** The server assigns the role (AUTHZ-01); accountType only says which signup flow was used. */
   register(input: { fullName: string; email: string; password: string; accountType?: 'merchant' | 'customer' }): Promise<{ email: string }>;
   resendVerification(email: string): Promise<void>;

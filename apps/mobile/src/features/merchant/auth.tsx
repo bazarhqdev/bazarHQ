@@ -140,9 +140,14 @@ export function LoginScreen() {
           onClick={async () => {
             setBusy('google');
             try {
-              const s = await services.auth.signInWithGoogle();
-              setSession(s);
-              navigate(nextRoute(s), { replace: true });
+              if (services.auth.startNativeGoogleOAuth) {
+                await services.auth.startNativeGoogleOAuth('merchant');
+                setBusy(null); // callback is handled by NativeBridge
+              } else {
+                const s = await services.auth.signInWithGoogle();
+                setSession(s);
+                navigate(nextRoute(s), { replace: true });
+              }
             } catch (err) {
               setError(`${errorMessage(err)} Email sign-in still works.`);
               setBusy(null);

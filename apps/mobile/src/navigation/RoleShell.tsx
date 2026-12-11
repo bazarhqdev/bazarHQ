@@ -3,22 +3,23 @@ import { PullToRefresh } from '@/components/Screen';
 import { Link, matchPath, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
-  Bell,
   LogIn,
   House,
   LayoutDashboard,
+  Grid2X2,
   LifeBuoy,
   Menu,
   ScrollText,
   Search,
   ShieldCheck,
   ShoppingBag,
+  ShoppingCart,
   Store,
   User,
   Users,
   WifiOff,
 } from 'lucide-react';
-import { BazarLogo, cn, RequireAdmin, useOnlineStatus, useSession, useUnreadCount } from '@bazarhq/ui';
+import { BazarLogo, cn, RequireAdmin, useAllCarts, useOnlineStatus, useSession, useUnreadCount } from '@bazarhq/ui';
 import { adminPaths as a, customerPaths as c, ROLE_START } from '@/navigation/paths';
 import { FullScreenLoader } from '@/navigation/Shell';
 
@@ -91,17 +92,28 @@ function RefreshableOutlet() {
 export function CustomerTabLayout() {
   const location = useLocation();
   const { session } = useSession();
-  const unread = useUnreadCount();
-  const inStore = Boolean(matchPath('/c/s/:sub/*', location.pathname));
+  const carts = useAllCarts();
+  const storeMatch = matchPath('/c/s/:sub/*', location.pathname) ?? matchPath('/c/s/:sub', location.pathname);
+  const storeSubdomain = storeMatch?.params.sub;
+  const inStore = Boolean(storeSubdomain);
   const fullScreen = ['/c/s/:sub/checkout', '/c/pay/ssl'].some((p) => matchPath(p, location.pathname));
   const signedIn = session?.user.role === 'customer';
-  // Spec: Home · Stores · Orders · Notifications · Profile. Signed-out taps go to sign-in, then back.
-  const tabs: Tab[] = [
+  const count = carts
+    .filter((cart) => !storeSubdomain || cart.subdomain === storeSubdomain)
+    .reduce((total, cart) => total + cart.items.reduce((n, item) => n + item.quantity, 0), 0);
+  // Match the customer journey: store-aware Home, Categories, Cart, Orders and Account.
+  const tabs: Tab[] = storeSubdomain ? [
+    { to: c.store(storeSubdomain), label: 'Home', icon: House, end: true },
+    { to: c.storeProducts(storeSubdomain), label: 'Categories', icon: Grid2X2 },
+    { to: c.storeCart(storeSubdomain), label: 'Cart', icon: ShoppingCart, badge: count },
+    { to: signedIn ? c.orders : c.login(c.orders), label: 'Orders', icon: ShoppingBag },
+    { to: signedIn ? c.account : c.login(c.account), label: 'Account', icon: User },
+  ] : [
     { to: c.home, label: 'Home', icon: House, end: true },
     { to: c.stores(), label: 'Stores', icon: Search },
+    { to: c.carts, label: 'Cart', icon: ShoppingCart, badge: count },
     { to: signedIn ? c.orders : c.login(c.orders), label: 'Orders', icon: ShoppingBag },
-    { to: signedIn ? c.notifications : c.login(c.notifications), label: 'Notifications', icon: Bell, badge: signedIn ? unread : 0 },
-    { to: signedIn ? c.account : c.login(c.account), label: 'Profile', icon: User },
+    { to: signedIn ? c.account : c.login(c.account), label: 'Account', icon: User },
   ];
   return (
     <div className={cn('min-h-dvh bg-canvas', !fullScreen && 'pb-[calc(64px+env(safe-area-inset-bottom))]', !inStore && 'pt-[env(safe-area-inset-top)]')}>
@@ -111,8 +123,10 @@ export function CustomerTabLayout() {
         <TabBar
           tabs={tabs}
           activeFor={(t, p) =>
-            (t.label === 'Stores' && (p.startsWith('/c/s/') || p === '/c/cart')) ||
-            (t.label === 'Profile' && ['/c/returns', '/c/support', '/c/profile', '/c/addresses'].some((r) => p.startsWith(r)))
+            (t.label === 'Stores' && p.startsWith('/c/s/')) ||
+            (t.label === 'Categories' && (p.includes('/products') || p.includes('/p/'))) ||
+            (t.label === 'Cart' && (p.endsWith('/cart') || p.endsWith('/checkout') || p === '/c/cart')) ||
+            (t.label === 'Account' && ['/c/account', '/c/returns', '/c/support', '/c/profile', '/c/addresses', '/c/notifications'].some((r) => p.startsWith(r)))
           }
         />
       )}

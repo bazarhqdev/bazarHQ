@@ -381,7 +381,7 @@ export function createAdapterContext(
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: typeof window !== 'undefined',
+        detectSessionInUrl: typeof window !== 'undefined' && !config.oauthCallbackUrl,
         flowType: 'pkce',
         ...(config.authStorage
           ? { storage: config.authStorage }

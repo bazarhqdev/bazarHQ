@@ -12,6 +12,7 @@ export function PriceTag({
   variant,
   size = 'md',
   range = false,
+  showDiscountBadge = true,
   className,
 }: {
   product: Pick<Product, 'basePrice' | 'extensions' | 'productType' | 'variants'>;
@@ -19,6 +20,8 @@ export function PriceTag({
   size?: 'sm' | 'md' | 'lg';
   /** Show "৳min – ৳max" for variant products when no variant is chosen. */
   range?: boolean;
+  /** Card designs can use their existing image discount pill instead. */
+  showDiscountBadge?: boolean;
   className?: string;
 }) {
   const { price, original, percentOff } = displayPrice(product, variant);
@@ -35,10 +38,10 @@ export function PriceTag({
             <span className="sr-only">Regular price </span>
             {formatBDT(original)}
           </span>
-          <span className={cn('rounded-full bg-red-50 px-1.5 py-px font-bold text-red-700', size === 'lg' ? 'text-sm' : 'text-[11px]')}>{percentOff}% off</span>
+          {showDiscountBadge && <span className={cn('rounded-full bg-red-50 px-1.5 py-px font-bold text-red-700', size === 'lg' ? 'text-sm' : 'text-[11px]')}>{percentOff}% off</span>}
         </>
       )}
-      {original !== null && showRange && (
+      {showDiscountBadge && original !== null && showRange && (
         <span className={cn('rounded-full bg-red-50 px-1.5 py-px text-[11px] font-bold text-red-700')}>Up to {percentOff}% off</span>
       )}
     </span>

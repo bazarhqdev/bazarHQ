@@ -1,7 +1,9 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Browser } from '@capacitor/browser';
+import { errorMessage } from '@bazarhq/shared';
 import { Link, matchPath, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BarChart3, Boxes, House, LoaderCircle, Menu, Package, ShieldX, ShoppingBag, WifiOff } from 'lucide-react';
-import { BazarLogo, Button, cn, useOnlineStatus, useSession, useUnreadCount } from '@bazarhq/ui';
+import { BazarLogo, Button, cn, useOnlineStatus, useServices, useSession, useToast, useUnreadCount } from '@bazarhq/ui';
 import { onAppResume, onDeepLink, onHardwareBack } from '@/services/native';
 import { paths, ROLE_START, ROOT_SCREENS } from '@/navigation/paths';
 
@@ -30,7 +32,12 @@ export function FullScreenLoader({ label = 'Loading…' }: { label?: string }) {
 export function NativeBridge() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { refresh } = useSession();
+  const { refresh, setSession } = useSession();
+  const services = useServices();
+  const toast = useToast();
+  const completingGoogleOAuth = useRef(false);
+  const currentPath = useRef(location.pathname);
+  useEffect(() => { currentPath.current = location.pathname; }, [location.pathname]);
   useEffect(
     () =>
       onHardwareBack(() => {
@@ -40,9 +47,39 @@ export function NativeBridge() {
       }),
     [location.pathname, navigate],
   );
-  useEffect(() => onAppResume(() => void refresh()), [refresh]);
-  // MOB-07: store, product and tracking links open the matching screen.
-  useEffect(() => onDeepLink((route) => navigate(route)), [navigate]);
+  useEffect(() => onAppResume(() => {
+    if (!completingGoogleOAuth.current) void refresh();
+  }), [refresh]);
+  // MOB-07: complete PKCE in the app's secure Supabase client, not in Chrome.
+  useEffect(() => onDeepLink(
+    (route) => navigate(route),
+    (url) => {
+      if (completingGoogleOAuth.current) return;
+      completingGoogleOAuth.current = true;
+      void (async () => {
+        try {
+          const session = await services.auth.completeNativeGoogleOAuth?.(url);
+          if (!session) throw new Error('Invalid Google sign-in callback.');
+          setSession(session);
+          if (session.user.role === 'merchant') {
+            navigate(session.store ? paths.dashboard : paths.onboarding, { replace: true });
+          } else if (session.user.role === 'customer') {
+            navigate('/c/account', { replace: true });
+          } else {
+            // Super Admin access always requires the dedicated TOTP login.
+            navigate('/a/login', { replace: true });
+          }
+          toast.success('Google sign-in successful');
+        } catch (error) {
+          toast.error('Google sign-in failed', errorMessage(error));
+          navigate(currentPath.current.startsWith('/c/') ? '/c/login' : paths.login, { replace: true });
+        } finally {
+          completingGoogleOAuth.current = false;
+          void Browser.close().catch(() => undefined);
+        }
+      })();
+    },
+  ), [navigate, services, setSession, toast]);
   return null;
 }
 

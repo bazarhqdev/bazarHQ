@@ -19,6 +19,7 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   ShoppingCart,
   Store as StoreIcon,
   Truck,
@@ -156,17 +157,17 @@ export function StoreShell({ subdomain, children }: { subdomain: string; childre
 
 function StoreHeader() {
   const store = useStore();
-  const { Link, navigate } = useNavigation();
+  const { Link, navigate, platform } = useNavigation();
   const p = useCustomerPaths();
   const count = useCartCount(store.id);
   const { session } = useSession();
   const [q, setQ] = useState('');
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
-        <Link href={p.store(store.subdomain)} className="flex min-w-0 items-center gap-2.5">
-          <StoreLogo name={store.name} url={store.logoUrl} colour={store.brandColour} size={36} />
-          <span className="truncate text-[15px] font-bold text-ink">{store.name}</span>
+    <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur" style={platform === 'mobile' ? { paddingTop: 'max(28px, env(safe-area-inset-top))' } : undefined}>
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:h-16 sm:gap-3 sm:px-4">
+        <Link href={p.store(store.subdomain)} className="flex min-w-0 items-center gap-2">
+          <StoreLogo name={store.name} url={store.logoUrl} colour={store.brandColour} size={32} />
+          <span className="truncate text-[14px] font-bold text-ink sm:text-[15px]">{store.name}</span>
         </Link>
         <form
           role="search"
@@ -201,9 +202,16 @@ function StoreHeader() {
             Track order
           </Link>
           <Link
+            href={p.storeProducts(store.subdomain)}
+            aria-label="Search and filter products"
+            className="inline-flex size-9 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas hover:text-ink md:hidden"
+          >
+            <Search className="size-5" aria-hidden />
+          </Link>
+          <Link
             href={session?.user.role === 'customer' ? p.account : p.login()}
             aria-label={session?.user.role === 'customer' ? 'My account' : 'Sign in'}
-            className="inline-flex size-10 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas hover:text-ink"
+            className={cn("size-9 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas hover:text-ink sm:size-10", platform === 'mobile' ? 'hidden' : 'inline-flex')}
           >
             <User className="size-5" aria-hidden />
           </Link>
@@ -337,7 +345,7 @@ export function ProductCard({ product, categoryName }: { product: Product; categ
   return (
     <div className="storefront-product-card group relative flex w-full flex-col overflow-hidden border border-line bg-white transition hover:-translate-y-0.5 hover:shadow-[var(--shadow-pop)]">
       <Link href={p.product(store.subdomain, productSlug(product))} className="flex flex-1 flex-col">
-        <div className="relative aspect-square">
+        <div className="relative aspect-[3/2] sm:aspect-square">
           <ProductArt
             name={product.name}
             url={primaryImage(product)}
@@ -352,10 +360,10 @@ export function ProductCard({ product, categoryName }: { product: Product; categ
             <span className="absolute left-2 top-2 rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">{percentOff}% off</span>
           ) : null}
         </div>
-        <div className="flex flex-1 flex-col p-3">
-          {categoryName && <p className="text-[11.5px] font-medium uppercase tracking-wide text-ink-subtle">{categoryName}</p>}
-          <p className="mt-0.5 line-clamp-2 text-sm font-semibold text-ink group-hover:text-[var(--store)]">{product.name}</p>
-          <PriceTag product={product} range className="mt-auto pt-2" />
+        <div className="flex flex-1 flex-col gap-0.5 px-2 py-2 sm:gap-1 sm:p-3">
+          {categoryName && <p className="truncate text-[10px] font-medium uppercase tracking-wide text-ink-subtle sm:text-[11.5px]">{categoryName}</p>}
+          <p className="line-clamp-2 min-h-7 break-words text-[11.5px] font-semibold leading-[14px] text-ink group-hover:text-[var(--store)] sm:min-h-10 sm:text-sm sm:leading-5">{product.name}</p>
+          <PriceTag product={product} range size="sm" showDiscountBadge={false} className="mt-auto gap-x-1 pt-1 [&>span]:leading-tight max-[380px]:[&>span]:text-[11px]" />
         </div>
       </Link>
       <button
@@ -368,18 +376,18 @@ export function ProductCard({ product, categoryName }: { product: Product; categ
           if (r === 'full') toast.info(`You can compare up to ${COMPARE_LIMIT} products`, 'Remove one from the compare bar first.');
         }}
         className={cn(
-          'absolute right-2 top-2 inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-full px-2 text-[11.5px] sm:px-2.5 font-semibold shadow-sm ring-1 transition',
+          'absolute right-1.5 top-1.5 inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-full px-1.5 text-[11px] font-semibold shadow-sm ring-1 transition sm:right-2 sm:top-2 sm:h-8 sm:min-w-8 sm:px-2.5',
           comparing ? 'bg-[var(--store)] text-[var(--store-ink)] ring-transparent' : 'bg-white/95 text-ink ring-line hover:bg-white',
         )}
       >
         {comparing ? <Check className="size-3.5" aria-hidden /> : <GitCompareArrows className="size-3.5" aria-hidden />}
         <span className="sr-only sm:not-sr-only">{comparing ? 'Comparing' : 'Compare'}</span>
       </button>
-      <div className="storefront-product-actions px-3 pb-3">
+      <div className="storefront-product-actions px-2 pb-2 sm:px-3 sm:pb-3">
         {product.productType === 'variant' ? (
           <Link
             href={p.product(store.subdomain, productSlug(product))}
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[var(--store)] px-3 text-sm font-bold text-[var(--store)] transition hover:bg-[var(--store)] hover:text-[var(--store-ink)]"
+            className="inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg border border-[var(--store)] px-1 text-[11px] font-semibold text-[var(--store)] transition hover:bg-[var(--store)] hover:text-[var(--store-ink)] sm:h-10 sm:gap-1.5 sm:rounded-xl sm:px-3 sm:text-sm"
           >
             Choose options <ChevronRight className="size-4" aria-hidden />
           </Link>
@@ -406,9 +414,9 @@ export function ProductCard({ product, categoryName }: { product: Product; categ
               if (result.capped) toast.info('Stock limit', `Only ${total} available — your cart now has ${result.quantity}.`);
               else toast.success('Added to cart', `${product.name} added to your cart.`);
             }}
-            className="storefront-add-button inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--store)] px-3 text-sm font-bold text-[var(--store-ink)] transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-45"
+            className="storefront-add-button inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg bg-[var(--store)] px-1 text-[11px] font-semibold text-[var(--store-ink)] transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-45 sm:h-10 sm:gap-2 sm:rounded-xl sm:px-3 sm:text-sm sm:font-bold"
           >
-            <ShoppingCart className="size-4" aria-hidden />
+            <ShoppingCart className="size-3.5 sm:size-4" aria-hidden />
             {stock === 'out_of_stock' || total <= 0 ? 'Sold out' : 'Add to cart'}
           </button>
         )}
@@ -433,17 +441,19 @@ export function CompareTray() {
       <section
         aria-label="Compare products"
         className={cn(
-          'fixed inset-x-0 z-30 border-t border-line bg-white/95 shadow-[0_-8px_24px_-12px_rgb(15_29_46/0.25)] backdrop-blur',
+          'fixed inset-x-0 z-30 max-h-24 overflow-hidden border-t border-line bg-white/95 shadow-[0_-8px_24px_-12px_rgb(15_29_46/0.25)] backdrop-blur',
           // Sits above the Android tab bar; on the web it docks to the bottom edge.
           platform === 'mobile' ? 'bottom-[calc(64px+env(safe-area-inset-bottom))]' : 'bottom-0',
         )}
       >
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
+        <div className="mx-auto flex h-[72px] max-w-6xl items-center gap-2 px-3 sm:gap-3 sm:px-4">
           <GitCompareArrows className="hidden size-5 text-[var(--store)] sm:block" aria-hidden />
           <ul className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
             {list.map((v) => (
               <li key={v.product.id} className="flex shrink-0 items-center gap-2 rounded-xl border border-line bg-white py-1 pl-1 pr-2">
-                <ProductArt name={v.product.name} url={primaryImage(v.product)} className="size-9" />
+                <span className="block size-9 shrink-0 overflow-hidden rounded-lg">
+                  <ProductArt name={v.product.name} url={primaryImage(v.product)} className="h-full w-full" />
+                </span>
                 <span className="hidden max-w-32 truncate text-[12.5px] font-semibold sm:inline">{v.product.name}</span>
                 <button
                   type="button"
@@ -461,17 +471,22 @@ export function CompareTray() {
           </ul>
           <button
             type="button"
-            onClick={() => compareStore.clear(store.id)}
-            className="hidden text-[13px] font-semibold text-ink-subtle hover:text-ink sm:inline"
+            onClick={() => {
+              setOpen(false);
+              compareStore.clear(store.id);
+            }}
+            aria-label="Clear all compared products"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-1 rounded-lg px-2 text-[12px] font-semibold text-ink-muted hover:bg-navy-50 hover:text-ink sm:px-3 sm:text-[13px]"
           >
-            Clear
+            <X className="size-4" aria-hidden /> Clear
           </button>
           <button
             type="button"
             disabled={ids.length < 2}
             onClick={() => setOpen(true)}
             className="inline-flex h-10 shrink-0 items-center rounded-full bg-[var(--store)] px-4 text-sm font-bold text-[var(--store-ink)] disabled:cursor-not-allowed disabled:opacity-50"
-            title={ids.length < 2 ? 'Pick at least 2 products' : undefined}
+            title={ids.length < 2 ? 'Select at least 2 products to compare' : undefined}
+            aria-label={ids.length < 2 ? `Select one more product to compare (selected ${ids.length})` : `Compare ${ids.length} products`}
           >
             Compare ({ids.length})
           </button>
@@ -485,7 +500,7 @@ export function CompareTray() {
 export function ProductGrid({ products, categories, loading }: { products: Product[]; categories?: Category[]; loading?: boolean }) {
   if (loading) {
     return (
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4" aria-busy>
+      <div className="grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-3 lg:grid-cols-4" aria-busy>
         {Array.from({ length: 8 }, (_, i) => (
           <Skeleton key={i} className="aspect-[4/5] rounded-2xl" />
         ))}
@@ -494,7 +509,7 @@ export function ProductGrid({ products, categories, loading }: { products: Produ
   }
   const name = (id: string | null) => categories?.find((c) => c.id === id)?.name ?? null;
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
       {products.map((p) => (
         <li key={p.id} className="flex">
           <div className="flex w-full">
@@ -513,50 +528,122 @@ export function ProductGrid({ products, categories, loading }: { products: Produ
 export function StoreHome() {
   const store = useStore();
   const services = useServices();
-  const { Link } = useNavigation();
+  const { Link, navigate } = useNavigation();
   const p = useCustomerPaths();
+  const [quickSearch, setQuickSearch] = useState('');
+  const [quickCategory, setQuickCategory] = useState('all');
+  const [quickSort, setQuickSort] = useState<StorefrontSort>('popular');
+  const [quickStock, setQuickStock] = useState(false);
+  const [quickFiltersOpen, setQuickFiltersOpen] = useState(false);
   const cats = useAsync(() => services.storefront.listCategories(store.id), [store.id]);
   const popular = useAsync(() => services.storefront.listProducts(store.id, { sort: 'popular' }), [store.id]);
   const newest = useAsync(() => services.storefront.listProducts(store.id, { sort: 'newest' }), [store.id]);
-  useServiceEvents(() => void popular.reload());
+  useServiceEvents(() => {
+    void popular.reload();
+    void newest.reload();
+  });
+
+  const searchProducts = () => {
+    const params = new URLSearchParams();
+    if (quickSearch.trim()) params.set('q', quickSearch.trim());
+    if (quickCategory !== 'all') params.set('category', quickCategory);
+    if (quickSort !== 'popular') params.set('sort', quickSort);
+    if (quickStock) params.set('stock', '1');
+    navigate(p.storeProducts(store.subdomain, params.toString() || undefined));
+  };
+  // Avoid repeating the exact same products in two sections on small shops.
+  const popularProducts = (popular.data ?? []).slice(0, 8);
+  const popularIds = new Set(popularProducts.map((prod) => prod.id));
+  const newProducts = (newest.data ?? []).filter((prod) => !popularIds.has(prod.id)).slice(0, 4);
 
   return (
     <main>
-      <section
-        className="storefront-hero relative overflow-hidden bg-[var(--store)] text-[var(--store-ink)]"
-        style={store.bannerUrl ? { color: '#ffffff' } : undefined}
-      >
+      {/* The reference puts search directly below the merchant header on phones. */}
+      <section className="border-b border-line bg-white px-3 py-2 md:hidden" aria-label={`Search ${store.name} products`}>
+        <div className="mx-auto max-w-6xl">
+          <form role="search" className="flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); searchProducts(); }}>
+            <label className="relative min-w-0 flex-1">
+              <span className="sr-only">Search products in {store.name}</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-subtle" aria-hidden />
+              <input
+                type="search"
+                inputMode="search"
+                enterKeyHint="search"
+                value={quickSearch}
+                onChange={(event) => setQuickSearch(event.target.value)}
+                placeholder={`Search in ${store.name}`}
+                className="h-10 w-full rounded-xl border border-line bg-canvas pl-9 pr-3 text-[13px] text-ink outline-none focus:border-[var(--store)]"
+              />
+            </label>
+            <button
+              type="button"
+              aria-label={quickFiltersOpen ? 'Close product filters' : 'Open product filters'}
+              aria-expanded={quickFiltersOpen}
+              aria-controls="store-home-mobile-filters"
+              onClick={() => setQuickFiltersOpen((open) => !open)}
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-line-strong bg-white text-ink"
+            >
+              <SlidersHorizontal className="size-4" aria-hidden />
+            </button>
+            <button type="submit" aria-label="Search products" className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--store)] text-[var(--store-ink)]">
+              <ChevronRight className="size-5" aria-hidden />
+            </button>
+          </form>
+          {quickFiltersOpen && (
+            <form id="store-home-mobile-filters" className="mt-2 grid grid-cols-2 gap-2 border-t border-line pt-3" onSubmit={(event) => { event.preventDefault(); searchProducts(); }}>
+              <label className="min-w-0">
+                <span className="sr-only">Filter products by category</span>
+                <select value={quickCategory} onChange={(event) => setQuickCategory(event.target.value)} className="h-10 w-full min-w-0 rounded-xl border border-line-strong bg-white px-2 text-xs text-ink">
+                  <option value="all">All categories</option>
+                  {(cats.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+              <label className="min-w-0">
+                <span className="sr-only">Sort products</span>
+                <select value={quickSort} onChange={(event) => setQuickSort(event.target.value as StorefrontSort)} className="h-10 w-full min-w-0 rounded-xl border border-line-strong bg-white px-2 text-xs text-ink">
+                  <option value="popular">Most popular</option>
+                  <option value="newest">Newest</option>
+                  <option value="price_asc">Lowest price</option>
+                  <option value="price_desc">Highest price</option>
+                </select>
+              </label>
+              <label className="col-span-2 flex cursor-pointer items-center gap-2 text-xs text-ink-muted">
+                <input type="checkbox" checked={quickStock} onChange={(event) => setQuickStock(event.target.checked)} className="size-4 accent-[var(--store)]" />
+                In-stock only
+              </label>
+              <button type="submit" className="col-span-2 h-9 rounded-xl bg-[var(--store)] text-xs font-bold text-[var(--store-ink)]">Apply filters</button>
+            </form>
+          )}
+        </div>
+      </section>
+
+      {/* Cover, merchant name and action belong to ONE hero, not separate stacked blocks. */}
+      <section className={cn('storefront-hero relative isolate overflow-hidden bg-[var(--store)] text-[var(--store-ink)]', store.bannerUrl && 'storefront-hero-has-banner')}>
         {store.bannerUrl ? (
           <>
-            <img src={store.bannerUrl} alt="" className="absolute inset-0 h-full w-full object-cover" aria-hidden loading="eager" />
-            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/60 to-slate-950/20" aria-hidden />
+            <img
+              src={store.bannerUrl}
+              alt=""
+              aria-hidden
+              loading="eager"
+              className="absolute inset-0 h-full w-full object-cover object-[66%_center] md:object-center"
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#061529]/90 via-[#061529]/55 to-[#061529]/10 md:from-[#061529]/90 md:via-[#061529]/60 md:to-transparent" aria-hidden />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#061529]/65 via-transparent to-transparent md:hidden" aria-hidden />
           </>
         ) : (
-          <div
-            className="absolute inset-0 opacity-[0.12]"
-            aria-hidden
-            style={{
-              backgroundImage: 'radial-gradient(circle at 20% 20%, #fff 0 2px, transparent 3px), radial-gradient(circle at 70% 60%, #fff 0 2px, transparent 3px)',
-              backgroundSize: '42px 42px',
-            }}
-          />
+          <div className="storefront-hero-pattern absolute inset-0 opacity-[0.12]" aria-hidden style={{ backgroundImage: 'radial-gradient(circle at 20% 20%, #fff 0 2px, transparent 3px), radial-gradient(circle at 70% 60%, #fff 0 2px, transparent 3px)', backgroundSize: '42px 42px' }} />
         )}
-        <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-8 px-4 py-12 md:grid-cols-[1.2fr_1fr] md:py-16">
-          <div>
-            {store.category && <p className="text-[12px] font-semibold uppercase tracking-[0.14em] opacity-80">{STORE_CATEGORY_LABEL[store.category]}</p>}
-            <h1 className="storefront-hero-title mt-2 text-3xl font-extrabold leading-tight sm:text-4xl">{store.name}</h1>
-            {store.tagline && <p className="mt-3 max-w-md text-base opacity-90">{store.tagline}</p>}
-            <div className="mt-6 flex flex-wrap gap-2">
-              <Link
-                href={p.storeProducts(store.subdomain)}
-                className="storefront-hero-cta inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-ink shadow-sm hover:bg-white/90"
-              >
-                Shop all products <ChevronRight className="size-4" aria-hidden />
+        <div className="relative mx-auto grid min-h-[255px] max-w-6xl grid-cols-1 items-end gap-5 px-5 pb-7 pt-9 md:min-h-[370px] md:grid-cols-[1.2fr_1fr] md:items-center md:gap-8 md:px-4 md:py-16">
+          <div className="storefront-hero-copy max-w-[265px] md:max-w-none">
+            {store.category && <p className="text-[10px] font-semibold uppercase tracking-[0.15em] opacity-90 sm:text-[12px]">{STORE_CATEGORY_LABEL[store.category]}</p>}
+            <h1 className="storefront-hero-title mt-1 text-[27px] font-extrabold leading-[1.12] sm:mt-2 sm:text-4xl">{store.name}</h1>
+            {store.tagline && <p className="mt-1.5 line-clamp-2 max-w-md text-[12px] leading-5 opacity-95 sm:mt-3 sm:text-base">{store.tagline}</p>}
+            <div className="mt-4 flex flex-wrap gap-2 sm:mt-6">
+              <Link href={p.storeProducts(store.subdomain)} className="storefront-hero-cta inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-[12px] font-bold text-ink shadow-sm hover:bg-white/90 sm:h-11 sm:gap-2 sm:px-5 sm:text-sm">
+                Shop now <ChevronRight className="size-4" aria-hidden />
               </Link>
-              <Link
-                href={p.track()}
-                className="inline-flex h-11 items-center rounded-full border border-current/40 px-5 text-sm font-semibold hover:bg-white/10"
-              >
+              <Link href={p.track()} className="hidden h-11 items-center rounded-full border border-white/50 px-5 text-sm font-semibold text-white hover:bg-white/10 sm:inline-flex">
                 Track an order
               </Link>
             </div>
@@ -573,66 +660,93 @@ export function StoreHome() {
         </div>
       </section>
 
-      <section className="border-b border-line bg-white">
-        <ul className="mx-auto grid max-w-6xl grid-cols-1 gap-3 px-4 py-4 text-sm sm:grid-cols-3">
-          <li className="flex items-center gap-2.5 text-ink-muted">
-            <Truck className="size-5 text-[var(--store)]" aria-hidden /> Delivery across all 64 districts
+      <section className="border-b border-line bg-white" aria-label="Shopping benefits">
+        <ul className="mx-auto grid max-w-6xl grid-cols-3 divide-x divide-line px-2 py-3 sm:px-4 sm:py-4">
+          <li className="flex min-w-0 items-center justify-center gap-1.5 px-1 text-center text-[10px] font-medium leading-tight text-ink-muted sm:gap-2 sm:px-3 sm:text-sm">
+            <Truck className="size-4 shrink-0 text-[var(--store)] sm:size-5" aria-hidden />
+            <span className="whitespace-nowrap"><span className="sm:hidden">64 districts</span><span className="hidden sm:inline">Delivery across 64 districts</span></span>
           </li>
-          <li className="flex items-center gap-2.5 text-ink-muted">
-            <RotateCcw className="size-5 text-[var(--store)]" aria-hidden /> {store.returnWindowDays}-day returns
+          <li className="flex min-w-0 items-center justify-center gap-1.5 px-1 text-center text-[10px] font-medium leading-tight text-ink-muted sm:gap-2 sm:px-3 sm:text-sm">
+            <RotateCcw className="size-4 shrink-0 text-[var(--store)] sm:size-5" aria-hidden />
+            <span className="whitespace-nowrap">{store.returnWindowDays}-day returns</span>
           </li>
-          <li className="flex items-center gap-2.5 text-ink-muted">
-            <ShieldCheck className="size-5 text-[var(--store)]" aria-hidden /> Payments verified by the server
+          <li className="flex min-w-0 items-center justify-center gap-1.5 px-1 text-center text-[10px] font-medium leading-tight text-ink-muted sm:gap-2 sm:px-3 sm:text-sm">
+            <ShieldCheck className="size-4 shrink-0 text-[var(--store)] sm:size-5" aria-hidden />
+            <span className="whitespace-nowrap"><span className="sm:hidden">Secure pay</span><span className="hidden sm:inline">Server-verified payments</span></span>
           </li>
         </ul>
       </section>
 
-      <div className="mx-auto max-w-6xl space-y-10 px-4 py-8">
+      <div className="mx-auto max-w-6xl space-y-6 px-3 py-5 sm:space-y-10 sm:px-4 sm:py-8">
+        {/* Desktop keeps advanced filters visible; mobile uses the compact search above the banner. */}
+        <section aria-label="Find and filter products" className="hidden rounded-2xl border border-line bg-white p-4 shadow-sm md:block">
+          <h2 className="mb-3 text-base font-bold text-ink">Find products</h2>
+          <form role="search" onSubmit={(event) => { event.preventDefault(); searchProducts(); }} className="grid grid-cols-2 gap-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <label className="relative col-span-2 lg:col-span-1">
+              <span className="sr-only">Search products in this store</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-subtle" aria-hidden />
+              <input type="search" value={quickSearch} onChange={(event) => setQuickSearch(event.target.value)} placeholder="Search products..." className="h-10 w-full min-w-0 rounded-xl border border-line-strong bg-canvas pl-9 pr-3 text-sm text-ink outline-none focus:border-[var(--store)]" />
+            </label>
+            <label className="min-w-0">
+              <span className="sr-only">Filter by category</span>
+              <select value={quickCategory} onChange={(event) => setQuickCategory(event.target.value)} className="h-10 w-full min-w-0 rounded-xl border border-line-strong bg-white px-2 text-sm text-ink">
+                <option value="all">All categories</option>
+                {(cats.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+            <label className="min-w-0">
+              <span className="sr-only">Sort products</span>
+              <select value={quickSort} onChange={(event) => setQuickSort(event.target.value as StorefrontSort)} className="h-10 w-full min-w-0 rounded-xl border border-line-strong bg-white px-2 text-sm text-ink">
+                <option value="popular">Most popular</option>
+                <option value="newest">Newest</option>
+                <option value="price_asc">Lowest price</option>
+                <option value="price_desc">Highest price</option>
+              </select>
+            </label>
+            <button type="submit" className="col-span-2 inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[var(--store)] px-4 text-sm font-bold text-[var(--store-ink)] lg:col-span-1">Show products <ChevronRight className="size-4" aria-hidden /></button>
+            <label className="col-span-2 flex cursor-pointer items-center gap-2 text-xs text-ink-muted lg:col-span-4">
+              <input type="checkbox" checked={quickStock} onChange={(event) => setQuickStock(event.target.checked)} className="size-4 accent-[var(--store)]" /> In-stock products only
+            </label>
+          </form>
+        </section>
+
         {(cats.data?.length ?? 0) > 0 && (
           <section aria-labelledby="cats">
-            <h2 id="cats" className="text-lg font-bold text-ink">
-              Shop by category
-            </h2>
-            <ul className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-              {cats.data!.map((c) => (
-                <li key={c.id} className="shrink-0">
-                  <Link
-                    href={p.storeProducts(store.subdomain, `category=${c.id}`)}
-                    className="inline-flex h-10 items-center gap-2 rounded-full border border-line-strong bg-white px-4 text-sm font-semibold text-ink hover:border-[var(--store)]"
-                  >
-                    {c.name}
-                    <span className="text-[12px] font-medium text-ink-subtle">{c.productCount}</span>
-                  </Link>
-                </li>
-              ))}
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="cats" className="text-[16px] font-bold text-ink sm:text-lg">Shop by category</h2>
+              <Link href={p.storeProducts(store.subdomain)} className="text-[12px] font-semibold text-[var(--store)] hover:underline">See all</Link>
+            </div>
+            <ul className="mt-3 flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none] sm:gap-5">
+              {(cats.data ?? []).map((c) => {
+                const imageProduct = (popular.data ?? []).find((prod) => prod.categoryId === c.id && primaryImage(prod));
+                return (
+                  <li key={c.id} className="min-w-[74px] max-w-[92px] shrink-0 sm:min-w-[92px]">
+                    <Link href={p.storeProducts(store.subdomain, `category=${encodeURIComponent(c.id)}`)} className="flex flex-col items-center gap-1.5 text-center text-ink hover:text-[var(--store)]">
+                      <span className="flex size-14 items-center justify-center overflow-hidden rounded-2xl border border-line bg-white sm:size-16">
+                        {imageProduct ? <ProductArt name={imageProduct.name} url={primaryImage(imageProduct)} rounded="rounded-none" className="size-full" /> : <StoreIcon className="size-6 text-[var(--store)]" aria-hidden />}
+                      </span>
+                      <span className="line-clamp-2 max-w-full break-words text-[11px] font-semibold leading-tight sm:text-[13px]">{c.name}</span>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         )}
+
         <section aria-labelledby="popular">
-          <div className="flex items-end justify-between">
-            <h2 id="popular" className="text-lg font-bold text-ink">
-              Popular right now
-            </h2>
-            <Link href={p.storeProducts(store.subdomain, 'sort=popular')} className="text-sm font-semibold text-[var(--store)] hover:underline">
-              See all
-            </Link>
+          <div className="flex items-end justify-between gap-3">
+            <h2 id="popular" className="text-[16px] font-bold text-ink sm:text-lg">Featured products</h2>
+            <Link href={p.storeProducts(store.subdomain, 'sort=popular')} className="shrink-0 text-[12px] font-semibold text-[var(--store)] hover:underline sm:text-sm">See all</Link>
           </div>
           <div className="mt-3">
-            {popular.error ? (
-              <ErrorState message={popular.error} onRetry={popular.reload} />
-            ) : (
-              <ProductGrid products={(popular.data ?? []).slice(0, 8)} categories={cats.data} loading={popular.loading} />
-            )}
+            {popular.error ? <ErrorState message={popular.error} onRetry={popular.reload} /> : <ProductGrid products={popularProducts} categories={cats.data} loading={popular.loading} />}
           </div>
         </section>
-        {(newest.data?.length ?? 0) > 4 && (
+        {newProducts.length > 0 && (
           <section aria-labelledby="new">
-            <h2 id="new" className="text-lg font-bold text-ink">
-              New arrivals
-            </h2>
-            <div className="mt-3">
-              <ProductGrid products={newest.data!.slice(0, 4)} categories={cats.data} />
-            </div>
+            <h2 id="new" className="text-[16px] font-bold text-ink sm:text-lg">New arrivals</h2>
+            <div className="mt-3"><ProductGrid products={newProducts} categories={cats.data} /></div>
           </section>
         )}
       </div>
@@ -644,7 +758,7 @@ export function StoreHome() {
 /* Listing with search + filters (FR-C-04)                             */
 /* ------------------------------------------------------------------ */
 
-export function ProductListing({ initial }: { initial?: { q?: string; category?: string; sort?: StorefrontSort } }) {
+export function ProductListing({ initial }: { initial?: { q?: string; category?: string; sort?: StorefrontSort; inStock?: boolean } }) {
   const store = useStore();
   const services = useServices();
   const { Link } = useNavigation();
@@ -652,7 +766,8 @@ export function ProductListing({ initial }: { initial?: { q?: string; category?:
   const [q, setQ] = useState(initial?.q ?? '');
   const [category, setCategory] = useState(initial?.category ?? 'all');
   const [sort, setSort] = useState<StorefrontSort>(initial?.sort ?? 'popular');
-  const [inStock, setInStock] = useState(false);
+  const [inStock, setInStock] = useState(initial?.inStock ?? false);
+  const [filtersOpen, setFiltersOpen] = useState(Boolean(initial?.category && initial.category !== 'all') || Boolean(initial?.inStock));
   const [min, setMin] = useState('');
   const [max, setMax] = useState('');
   const dq = useDebounced(q, 250);
@@ -681,17 +796,47 @@ export function ProductListing({ initial }: { initial?: { q?: string; category?:
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6">
-      <nav aria-label="Breadcrumb" className="text-[13px] text-ink-subtle">
+    <main className="mx-auto max-w-6xl px-3 py-4 sm:px-4 sm:py-6">
+      <nav aria-label="Breadcrumb" className="text-[12px] text-ink-subtle sm:text-[13px]">
         <Link href={p.store(store.subdomain)} className="hover:text-ink">
           {store.name}
         </Link>{' '}
         / <span className="text-ink">Products</span>
       </nav>
-      <h1 className="mt-1 text-2xl font-bold text-ink">All products</h1>
-      <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-        <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start" aria-label="Filters">
+      <h1 className="mt-1 text-xl font-bold text-ink sm:text-2xl">All products</h1>
+      <nav aria-label="Product categories" className="-mx-3 mt-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] lg:hidden">
+        {[{ id: 'all', name: 'All' }, ...(cats.data ?? [])].map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            onClick={() => setCategory(c.id)}
+            aria-pressed={category === c.id}
+            className={cn(
+              'inline-flex h-9 shrink-0 items-center rounded-full border px-3 text-[12px] font-semibold transition',
+              category === c.id
+                ? 'border-[var(--store)] bg-[var(--store)] text-[var(--store-ink)]'
+                : 'border-line-strong bg-white text-ink-muted hover:border-[var(--store)]',
+            )}
+          >
+            {c.name}
+          </button>
+        ))}
+      </nav>
+      <div className="mt-3 grid grid-cols-1 gap-3 lg:mt-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6">
+        <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start" aria-label="Search and filters">
           <SearchInput value={q} onChange={setQ} placeholder="Search this store" label="Search products" />
+          <button
+            type="button"
+            aria-controls="store-list-filters"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((open) => !open)}
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-line-strong bg-white px-3 text-xs font-semibold text-ink lg:hidden"
+          >
+            <SlidersHorizontal className="size-4" aria-hidden />
+            {filtersOpen ? 'Hide filters' : 'Show filters'}
+            {filtered && <span className="size-2 rounded-full bg-[var(--store)]" aria-label="Active filters" />}
+          </button>
+          <div id="store-list-filters" className={cn(!filtersOpen && 'hidden lg:block')}>
           <div className="rounded-2xl border border-line bg-white p-4">
             <p className="text-sm font-semibold text-ink">Category</p>
             <ul className="mt-2 space-y-0.5 text-sm">
@@ -741,6 +886,10 @@ export function ProductListing({ initial }: { initial?: { q?: string; category?:
             <div className="mt-4">
               <Switch checked={inStock} onChange={setInStock} label="In stock only" />
             </div>
+            {filtered && (
+              <button type="button" onClick={reset} className="mt-4 text-xs font-semibold text-[var(--store)] hover:underline">Clear filters</button>
+            )}
+          </div>
           </div>
         </aside>
         <section aria-live="polite">

@@ -4,7 +4,7 @@
  */
 import { useCallback } from 'react';
 import { Link, Navigate, Outlet, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { LifeBuoy, LogOut, MapPin, PackageSearch, RotateCcw, ShoppingBag, ShoppingCart, UserCog } from 'lucide-react';
+import { Bell, LifeBuoy, LogOut, MapPin, PackageSearch, RotateCcw, ShoppingBag, ShoppingCart, UserCog } from 'lucide-react';
 import { DEMO_ACCOUNTS, formatBDT, type Session, type StorefrontSort } from '@bazarhq/shared';
 import {
   Button,
@@ -82,7 +82,7 @@ export function StoreProductsScreen() {
   return (
     <ProductListing
       key={sp.toString()}
-      initial={{ q: sp.get('q') ?? undefined, category: sp.get('category') ?? undefined, sort: (sp.get('sort') as StorefrontSort | null) ?? undefined }}
+      initial={{ q: sp.get('q') ?? undefined, category: sp.get('category') ?? undefined, sort: (sp.get('sort') as StorefrontSort | null) ?? undefined, inStock: sp.get('stock') === '1' }}
     />
   );
 }
@@ -189,6 +189,7 @@ export function AccountScreen() {
       <CustomerHome />
       <Card className="mt-5 divide-y divide-line">
         <MenuLink to={c.carts} icon={<ShoppingCart className="size-5" />} label="Carts" hint="One cart per store" />
+        <MenuLink to={c.notifications} icon={<Bell className="size-5" />} label="Notifications" hint="Orders, returns and updates" />
         <MenuLink to={c.returns} icon={<RotateCcw className="size-5" />} label="Returns & refunds" />
         <MenuLink to={c.support} icon={<LifeBuoy className="size-5" />} label="Support tickets" />
         <MenuLink to={c.addresses} icon={<MapPin className="size-5" />} label="Addresses" hint="Up to 3, one default" />

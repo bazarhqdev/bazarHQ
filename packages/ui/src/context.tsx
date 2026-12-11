@@ -218,43 +218,62 @@ const SessionContext = createContext<SessionValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const services = useServices();
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSessionState] = useState<Session | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready'>('loading');
+  // A stale resume refresh must not erase a new OAuth session or logout.
+  const sessionRevision = useRef(0);
+
+  const setSession = useCallback((next: Session | null) => {
+    sessionRevision.current += 1;
+    setSessionState(next);
+    setStatus('ready');
+  }, []);
 
   const refresh = useCallback(async () => {
+    const revision = ++sessionRevision.current;
     try {
-      const s = await services.auth.getSession();
-      setSession(s);
-      return s;
+      const next = await services.auth.getSession();
+      if (sessionRevision.current === revision) setSessionState(next);
+      return next;
     } catch {
-      setSession(null);
+      if (sessionRevision.current === revision) setSessionState(null);
       return null;
     } finally {
-      setStatus('ready');
+      if (sessionRevision.current === revision) setStatus('ready');
     }
   }, [services]);
 
   useEffect(() => {
     let alive = true;
+    const revision = ++sessionRevision.current;
     services.auth
       .getSession()
-      .then((s) => alive && setSession(s))
-      .catch(() => alive && setSession(null))
-      .finally(() => alive && setStatus('ready'));
+      .then((next) => {
+        if (alive && sessionRevision.current === revision) setSessionState(next);
+      })
+      .catch(() => {
+        if (alive && sessionRevision.current === revision) setSessionState(null);
+      })
+      .finally(() => {
+        if (alive && sessionRevision.current === revision) setStatus('ready');
+      });
     return () => {
       alive = false;
     };
   }, [services]);
 
   const signOut = useCallback(async () => {
+    sessionRevision.current += 1;
     try {
       await services.auth.signOut();
     } finally {
-      setSession(null);
+      sessionRevision.current += 1;
+      setSessionState(null);
+      setStatus('ready');
     }
   }, [services]);
 
-  const value = useMemo(() => ({ session, status, refresh, setSession, signOut }), [session, status, refresh, signOut]);
+  const value = useMemo(() => ({ session, status, refresh, setSession, signOut }), [session, status, refresh, setSession, signOut]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

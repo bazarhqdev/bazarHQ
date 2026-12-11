@@ -180,11 +180,11 @@ export function ImageUploadField({
         <div
           className={cn(
             'flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-line-strong bg-canvas',
-            aspect === 'banner' ? 'h-20 w-40' : 'size-20',
+            aspect === 'banner' ? 'h-24 w-40' : 'size-20',
           )}
         >
           {value ? (
-            <img src={value} alt={`${label} preview`} className="size-full object-cover" />
+            <img src={value} alt={`${label} preview`} className={cn("size-full object-cover", aspect === "banner" && "object-[66%_center]")} />
           ) : (
             <ImagePlus className="size-6 text-ink-subtle" aria-hidden />
           )}
@@ -354,22 +354,25 @@ export function StorePreview({
         <ShoppingCart className="size-4 text-ink-subtle" aria-hidden />
       </div>
       <div
-        className="relative mx-3 h-24 overflow-hidden rounded-lg"
+        className="relative mx-3 aspect-[3/2] min-h-40 overflow-hidden rounded-xl"
         style={{ background: bannerUrl ? undefined : `linear-gradient(120deg, ${brandColour}, ${brandColour}cc)` }}
       >
         {bannerUrl && (
           <>
-            <img src={bannerUrl} alt="" className="absolute inset-0 h-full w-full object-cover" aria-hidden />
-            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/60 to-slate-950/20" aria-hidden />
+            <img src={bannerUrl} alt="" className="absolute inset-0 h-full w-full object-cover object-[66%_center]" aria-hidden />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#061529]/90 via-[#061529]/55 to-[#061529]/10" aria-hidden />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#061529]/65 via-transparent to-transparent" aria-hidden />
           </>
         )}
-        <div className="relative flex h-full flex-col items-start justify-center px-3 text-white">
-          <p className="max-w-full truncate text-sm font-bold leading-tight">{name || 'Your store'}</p>
-          <span className="mt-2 inline-block rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold" style={{ color: brandColour }}>
+        <div className="relative flex h-full flex-col items-start justify-end px-4 pb-4 pt-5 text-white">
+          <p className="max-w-[80%] text-lg font-bold leading-tight drop-shadow">{name || 'Your store'}</p>
+          {tagline && <p className="mt-1 line-clamp-2 max-w-[80%] text-[11px] leading-tight">{tagline}</p>}
+          <span className="mt-3 inline-block rounded-full bg-white px-3 py-1 text-[11px] font-semibold" style={{ color: brandColour }}>
             Shop now
           </span>
         </div>
       </div>
+      <p className="px-3 pt-2 text-[11px] text-ink-subtle">Mobile cover preview · wide banners are cropped to fill this format</p>
       <div className="grid grid-cols-3 gap-2 p-3">
         {[0, 1, 2].map((i) => (
           <div key={i} className="rounded-lg border border-line p-1.5">

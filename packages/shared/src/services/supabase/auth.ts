@@ -264,12 +264,19 @@ export function createAuth(ctx: AdapterContext) {
         provider: 'google',
         options: {
           redirectTo: ctx.config.oauthCallbackUrl ?? `${origin(ctx)}${typeof window !== 'undefined' ? window.location.pathname : '/'}`,
-          skipBrowserRedirect: external,
+          // Explicit navigation is reliable in mobile browsers and avoids popup blocking.
+          skipBrowserRedirect: true,
         },
       });
       if (error) throw authError(error);
-      if (external && data.url) await ctx.config.openExternal!(data.url);
-      // The browser leaves the page; the session is picked up on return (detectSessionInUrl).
+      if (!data.url) throw new ServiceError('UNKNOWN', 'Google sign-in could not start. Please try again.');
+      if (external) {
+        await ctx.config.openExternal!(data.url);
+      } else {
+        // Keep OAuth in the same tab so the PKCE verifier remains in this origin.
+        window.location.assign(data.url);
+      }
+      // Navigation replaces this document; the returned session is picked up after redirect.
       return await new Promise<Session>(() => {});
     },
 
@@ -474,6 +481,35 @@ export function createAuth(ctx: AdapterContext) {
     },
   };
 
+  // Native-only entrypoints. Web OAuth keeps its existing redirect flow.
+  // The original signInWithGoogle promise deliberately does not settle during a
+  // full browser redirect; native callers must use this non-blocking method.
+  if (ctx.config.openExternal && ctx.config.oauthCallbackUrl) {
+    auth.startNativeGoogleOAuth = async (accountType = 'merchant') => {
+      try {
+        window.localStorage.setItem(OAUTH_INTENT_KEY, accountType);
+      } catch {
+        /* intent is best-effort */
+      }
+      const { data, error } = await sb.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: ctx.config.oauthCallbackUrl, skipBrowserRedirect: true },
+      });
+      if (error) throw authError(error);
+      if (!data.url) throw new ServiceError('UNKNOWN', 'Google sign-in could not start. Please try again.');
+      await ctx.config.openExternal!(data.url);
+    };
+
+    auth.completeNativeGoogleOAuth = async (url) => {
+      if (!(await completeOAuthRedirect(url))) return null;
+      const session = await buildSession();
+      if (!session || session.user.id === 'pending-verification') {
+        throw new ServiceError('UNAUTHENTICATED', 'Google sign-in completed, but your BazarHQ profile is unavailable.');
+      }
+      return session;
+    };
+  }
+
   const adminAuth: AdminAuthService = {
     async signIn(email, password) {
       const { data, error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
@@ -530,12 +566,26 @@ export function createAuth(ctx: AdapterContext) {
    */
   async function completeOAuthRedirect(url: string): Promise<boolean> {
     const callback = ctx.config.oauthCallbackUrl;
-    if (!callback || !url.startsWith(callback)) return false;
-    const params = new URL(url.replace(/#/, '?')).searchParams;
+    if (!callback) return false;
+    let actual: URL;
+    let expected: URL;
+    try {
+      actual = new URL(url);
+      expected = new URL(callback);
+    } catch {
+      return false;
+    }
+    // Compare exact scheme, host, and path (not a URL string prefix).
+    // Never log or retain the OAuth authorization code from this URL.
+    if (actual.protocol !== expected.protocol || actual.host !== expected.host || actual.pathname !== expected.pathname) return false;
+    const params = new URLSearchParams(actual.search);
+    if (actual.hash) {
+      new URLSearchParams(actual.hash.slice(1)).forEach((value, key) => params.set(key, value));
+    }
     const error = params.get('error_description') ?? params.get('error');
     if (error) throw new ServiceError('UNAUTHENTICATED', 'Google sign-in was cancelled or failed. Please try again.');
     const code = params.get('code');
-    if (!code) return false;
+    if (!code) throw new ServiceError('UNAUTHENTICATED', 'Google sign-in did not return an authorization code.');
     const { error: exchangeError } = await sb.auth.exchangeCodeForSession(code);
     if (exchangeError) throw authError(exchangeError);
     invalidate();

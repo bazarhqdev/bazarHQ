@@ -218,7 +218,7 @@ function SettingsBody({ store, onStore, signOut }: { store: Store; onStore: (s: 
                   <ImageUploadField
                     label="Store banner"
                     aspect="banner"
-                    hint="About 1200 × 400, under 2 MB."
+                    hint="Recommended 1600 × 900 (16:9), under 2 MB. Keep important subjects near the centre/right for phone cropping."
                     value={store.extensions.bannerUrl}
                     onUpload={async (f) => void (await run('banner', () => services.store.uploadBanner(f), 'Banner updated'))}
                   />

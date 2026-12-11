@@ -72,9 +72,10 @@ export const prefs = {
  * Session token vault (AUTH-05 / MOB-05). On Android this is backed by
  * capacitor-secure-storage-plugin, which encrypts values with a key held in
  * the Android Keystore. It is passed to the Supabase client as its auth
- * `storage`, so access/refresh tokens never touch localStorage or
- * @capacitor/preferences. In a plain browser (vite dev) tokens stay in memory
- * only — the plugin's web fallback (base64 in localStorage) is deliberately
+ * `storage`, so native access/refresh tokens never touch localStorage or
+ * @capacitor/preferences. In a plain browser (Vite preview), sessionStorage
+ * keeps the PKCE verifier and session alive through a same-tab OAuth redirect.
+ * It is cleared when the tab closes; the plugin's insecure web fallback is
  * not used.
  */
 export interface SecureTokenStore {
@@ -85,9 +86,24 @@ export interface SecureTokenStore {
 
 const memoryVault = new Map<string, string>();
 
+function browserAuthStorage(): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window.sessionStorage : null;
+  } catch {
+    // Private-mode / embedded browsers may block Web Storage.
+    return null;
+  }
+}
+
 export const secureTokenStore: SecureTokenStore = {
   async getItem(key) {
-    if (!isNative()) return memoryVault.get(key) ?? null;
+    if (!isNative()) {
+      try {
+        return browserAuthStorage()?.getItem(key) ?? memoryVault.get(key) ?? null;
+      } catch {
+        return memoryVault.get(key) ?? null;
+      }
+    }
     try {
       return (await SecureStoragePlugin.get({ key })).value;
     } catch {
@@ -95,11 +111,19 @@ export const secureTokenStore: SecureTokenStore = {
     }
   },
   async setItem(key, value) {
-    if (!isNative()) return void memoryVault.set(key, value);
+    if (!isNative()) {
+      memoryVault.set(key, value);
+      try { browserAuthStorage()?.setItem(key, value); } catch { /* fall back to memory */ }
+      return;
+    }
     await SecureStoragePlugin.set({ key, value });
   },
   async removeItem(key) {
-    if (!isNative()) return void memoryVault.delete(key);
+    if (!isNative()) {
+      memoryVault.delete(key);
+      try { browserAuthStorage()?.removeItem(key); } catch { /* best effort */ }
+      return;
+    }
     await SecureStoragePlugin.remove({ key }).catch(() => undefined);
   },
 };
@@ -210,19 +234,41 @@ function storePath(sub: string, path: string): string {
   return `/c/s/${sub}`;
 }
 
-/** MOB-07: handle links that open or resume the app. */
-export function onDeepLink(handler: (route: string) => void): () => void {
+/** MOB-07: handle store/tracking links and the native OAuth return URL. */
+export function onDeepLink(handler: (route: string) => void, onOAuthCallback?: (url: string) => void): () => void {
   if (!isNative()) return () => undefined;
+  let active = true;
   let handle: PluginListenerHandle | undefined;
-  void App.getLaunchUrl().then((l) => {
-    const r = l?.url ? mapDeepLink(l.url) : null;
-    if (r) handler(r);
+  const seenOAuth = new Set<string>();
+  const dispatch = (raw: string) => {
+    if (!active) return;
+    try {
+      const url = new URL(raw);
+      if (url.protocol === 'bazarhq:' && url.hostname === 'auth' && url.pathname === '/callback') {
+        if (!seenOAuth.has(raw)) {
+          seenOAuth.add(raw); // appUrlOpen and getLaunchUrl may both deliver the same PKCE code
+          onOAuthCallback?.(raw);
+        }
+        return;
+      }
+    } catch {
+      return;
+    }
+    const route = mapDeepLink(raw);
+    if (route) handler(route);
+  };
+  // Register first, then handle a cold-start URL. Prevent late registration leaks on unmount.
+  void App.addListener('appUrlOpen', ({ url }) => dispatch(url)).then((h) => {
+    if (active) handle = h;
+    else void h.remove();
   });
-  void App.addListener('appUrlOpen', ({ url }) => {
-    const r = mapDeepLink(url);
-    if (r) handler(r);
-  }).then((h) => (handle = h));
-  return () => void handle?.remove();
+  void App.getLaunchUrl().then((l) => {
+    if (l?.url) dispatch(l.url);
+  });
+  return () => {
+    active = false;
+    void handle?.remove();
+  };
 }
 
 export const pushSupported = () => isNative() && import.meta.env.VITE_PUSH_ENABLED === 'true';
@@ -256,9 +302,9 @@ export async function nativeSignOutCleanup(unregisterDevice?: (token: string) =>
   if (pushSupported()) await PushNotifications.unregister().catch(() => undefined);
   lastPushToken = null;
   await prefs.clear();
-  // Supabase's own signOut removes its session key; clearing the vault also covers interrupted sign-outs.
-  if (isNative()) await SecureStoragePlugin.clear().catch(() => undefined);
-  else memoryVault.clear();
+  // The Supabase client removes its own encrypted session key during signOut.
+  // Never clear the entire vault before signOut: it destroys the active refresh
+  // token and can also remove the PKCE verifier needed for OAuth completion.
 }
 
 /** External pages (payment gateway, policy PDFs) open in a Custom Tab, never inside the app WebView. */
