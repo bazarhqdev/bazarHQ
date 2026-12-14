@@ -37,7 +37,7 @@ type Role = 'customer' | 'merchant' | 'super_admin';
 
 const PROTECTED: { prefix: RegExp; role: Role; login: string }[] = [
   { prefix: /^\/merchant\/(?!login|register|verify-email|forgot-password|reset-password)/, role: 'merchant', login: '/merchant/login' },
-  { prefix: /^\/admin\/(?!login|totp)/, role: 'super_admin', login: '/admin/login' },
+  { prefix: /^\/admin\/(?!login\/?$|totp\/?$|setup-2fa\/?$)/, role: 'super_admin', login: '/admin/login' },
   { prefix: /^\/(customer|orders|profile)(\/|$)/, role: 'customer', login: '/login' },
 ];
 
