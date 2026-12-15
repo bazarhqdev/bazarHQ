@@ -325,7 +325,7 @@ type Draft = { delivery?: Partial<CheckoutDeliveryInput>; method?: PaymentMethod
 export function CheckoutFlow() {
   const store = useStore();
   const services = useServices();
-  const { session } = useSession();
+  const { session, status } = useSession();
   const { Link, navigate } = useNavigation();
   const p = useCustomerPaths();
   const cart = useCart(store.id);
@@ -397,10 +397,54 @@ export function CheckoutFlow() {
     );
   }
 
+  // Login is required for checkout. The cart itself stays on this device, so
+  // signing in (via ?next=) brings the customer back to the same cart.
+  if (status === 'loading') {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-12" aria-live="polite">
+        <Card className="p-6 text-sm text-ink-muted">Checking your session…</Card>
+      </main>
+    );
+  }
+
+  if (!isCustomer) {
+    const checkoutHref = p.storeCheckout(store.subdomain);
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-12">
+        <h1 className="text-2xl font-bold text-ink">Sign in to checkout</h1>
+        <p className="mt-3 text-sm text-ink-muted">
+          You can browse products and add them to your cart as a guest. Please sign in with a customer account to place an order.
+          Your cart will be kept while you sign in.
+        </p>
+        {session && (
+          <Alert tone="warning" title="Customer account required">
+            You are signed in as {session.user.role.replace('_', ' ')}. Switch to a customer account before ordering.
+          </Alert>
+        )}
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link
+            href={p.login(checkoutHref)}
+            className="inline-flex h-11 items-center rounded-xl bg-[var(--store)] px-5 text-sm font-bold text-[var(--store-ink)]"
+          >
+            Sign in to place order
+          </Link>
+          <Link href={p.storeCart(store.subdomain)} className="inline-flex h-11 items-center rounded-xl border border-line-strong px-5 text-sm font-semibold">
+            Back to cart
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
   const v = check.data;
   const delivery = form.getValues();
 
   const place = async () => {
+    // A session can expire while the checkout page is open.
+    if (!isCustomer) {
+      navigate(p.login(p.storeCheckout(store.subdomain)));
+      return;
+    }
     if (!method) return;
     setPlacing(true);
     setError(null);
@@ -454,15 +498,6 @@ export function CheckoutFlow() {
       <div className="mt-4 max-w-xl">
         <Stepper steps={steps} current={step} />
       </div>
-      {!isCustomer && step === 0 && (
-        <p className="mt-3 text-[13px] text-ink-muted">
-          Checking out as a guest.{' '}
-          <Link href={p.login(p.storeCheckout(store.subdomain))} className="font-semibold text-[var(--store)] hover:underline">
-            Sign in
-          </Link>{' '}
-          to use saved addresses and see this order in your account.
-        </p>
-      )}
       <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-4">
           {error && (
@@ -724,7 +759,7 @@ export function CheckoutFlow() {
                 <button
                   type="button"
                   onClick={place}
-                  disabled={placing || !v || v.hasChanges}
+                  disabled={placing || !v || v.hasChanges || !isCustomer}
                   aria-busy={placing}
                   className="inline-flex h-12 items-center gap-2 rounded-xl bg-[var(--store)] px-6 text-sm font-bold text-[var(--store-ink)] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
                 >

@@ -1,7 +1,7 @@
 /**
  * create-order — API-07 POST /orders (FR-C-13..19, atomic order creation).
  *
- * Auth: optional. Signed-in callers must be customers; no token = guest checkout.
+ * Auth: REQUIRED. Only active, signed-in customer accounts can place orders.
  * The whole order runs in one transaction inside public.create_order: customer,
  * store and product checks, row locks in a fixed order, stock decrement,
  * order + items + first payment attempt + inventory movements. Any failure
@@ -9,9 +9,8 @@
  * and cart return the original order; the same key with a different cart is a
  * 409.
  */
-import { clientIp, getActor } from '../_shared/auth.ts';
+import { requireActor } from '../_shared/auth.ts';
 import { rateLimit, rpc, serviceClient } from '../_shared/db.ts';
-import { forbidden } from '../_shared/errors.ts';
 import { handler } from '../_shared/http.ts';
 import { bdPhone, idempotencyKey, money, parse, paymentMethod, uuid, z } from '../_shared/validation.ts';
 
@@ -42,15 +41,13 @@ const schema = z.object({
 });
 
 export const serve = handler({}, async ({ req, body }) => {
+  // Never reach the trusted create_order RPC without a verified customer JWT.
+  const actor = await requireActor(req, ['customer']);
   const input = parse(schema, body);
-  const actor = await getActor(req);
-  if (actor && actor.role !== 'customer') {
-    throw forbidden('Only customer accounts can place orders.');
-  }
-  await rateLimit(`create-order:${actor?.id ?? clientIp(req) ?? 'unknown'}`, 20, 600, 'Too many orders in a short time. Please wait a few minutes.');
+  await rateLimit(`create-order:${actor.id}`, 20, 600, 'Too many orders in a short time. Please wait a few minutes.');
 
   return await rpc(serviceClient(), 'create_order', {
-    p_actor_id: actor?.id ?? null,
+    p_actor_id: actor.id,
     p_store_id: input.storeId,
     p_items: input.items.map((i) => ({
       product_id: i.productId,
@@ -68,7 +65,7 @@ export const serve = handler({}, async ({ req, body }) => {
     },
     p_payment_method: input.paymentMethod,
     p_idempotency_key: input.idempotencyKey,
-    p_save_address: actor ? input.saveAddress : false,
+    p_save_address: input.saveAddress,
   });
 });
 

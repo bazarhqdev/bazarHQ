@@ -256,9 +256,9 @@ export function createStorefrontServices(ctx: MockContext): { storefront: Storef
   const checkout: CheckoutService = {
     placeOrder: (input) =>
       write(() => {
+        // Mirror production: guest and non-customer accounts cannot place orders.
+        const customer = ctx.requireCustomer();
         const s = publishedStore(input.storeId);
-        const me = ctx.currentUserOrNull();
-        const customer = me && me.profile.role === 'customer' && me.profile.status === 'active' ? me : null;
 
         // Idempotent: a retried submission returns the original order (API-07).
         const existingId = ctx.db.idempotency[`order:${input.idempotencyKey}`];
@@ -327,7 +327,7 @@ export function createStorefrontServices(ctx: MockContext): { storefront: Storef
           id: oid,
           orderNumber,
           storeId: s.id,
-          customerId: customer?.profile.id ?? null,
+          customerId: customer.profile.id,
           customerName: d.recipientName,
           orderPhone: d.phone,
           orderEmail: d.email || customer?.profile.email || null,
