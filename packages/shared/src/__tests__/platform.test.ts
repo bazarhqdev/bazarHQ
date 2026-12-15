@@ -36,7 +36,26 @@ describe('storefront (customer, public)', () => {
     assert.equal(gb.name, 'Green Basket');
   });
 
-  it('guest checkout decrements stock and is idempotent', async () => {
+  it('blocks guest order placement and preserves stock', async () => {
+    const store = await s.storefront.resolveStore('greenbasket');
+    const product = (await s.storefront.listProducts(store.id)).find((p) => p.productType === 'simple' && (p.stockQuantity ?? 0) > 2)!;
+    const before = product.stockQuantity!;
+    await rejectsWith(
+      s.checkout.placeOrder({
+        storeId: store.id,
+        items: [{ productId: product.id, variantId: null, quantity: 2, expectedUnitPrice: product.basePrice }],
+        delivery,
+        paymentMethod: 'cod',
+        saveAddress: false,
+        idempotencyKey: newIdempotencyKey('t'),
+      }),
+      'UNAUTHENTICATED',
+    );
+    assert.equal((await s.storefront.getProduct(store.id, product.id)).product.stockQuantity, before);
+  });
+
+  it('registered customer checkout decrements stock and is idempotent', async () => {
+    await s.auth.signIn('customer@bazarhq.test', 'Customer123');
     const store = await s.storefront.resolveStore('greenbasket');
     const product = (await s.storefront.listProducts(store.id)).find((p) => p.productType === 'simple' && (p.stockQuantity ?? 0) > 2)!;
     const before = product.stockQuantity!;
@@ -53,11 +72,13 @@ describe('storefront (customer, public)', () => {
     assert.equal(a.order.id, b.order.id);
     assert.equal(a.order.status, 'pending');
     assert.equal(a.order.paymentStatus, 'cod_pending');
+    assert.ok(a.order.customerId, 'registered order must be linked to the customer');
     const after = (await s.storefront.getProduct(store.id, product.id)).product.stockQuantity;
     assert.equal(after, before - 2);
   });
 
   it('rejects a stale price (FR-C-12)', async () => {
+    await s.auth.signIn('customer@bazarhq.test', 'Customer123');
     const store = await s.storefront.resolveStore('greenbasket');
     const product = (await s.storefront.listProducts(store.id)).find((p) => p.productType === 'simple' && (p.stockQuantity ?? 0) > 0)!;
     await rejectsWith(
@@ -74,6 +95,7 @@ describe('storefront (customer, public)', () => {
   });
 
   it('tracking returns the same not-found for wrong phone (FR-C-27)', async () => {
+    await s.auth.signIn('customer@bazarhq.test', 'Customer123');
     const store = await s.storefront.resolveStore('greenbasket');
     const product = (await s.storefront.listProducts(store.id)).find((p) => p.productType === 'simple' && (p.stockQuantity ?? 0) > 0)!;
     const { order } = await s.checkout.placeOrder({
@@ -95,6 +117,7 @@ describe('storefront (customer, public)', () => {
   });
 
   it('wallet references move payment to pending_verification, never straight to paid by the client', async () => {
+    await s.auth.signIn('customer@bazarhq.test', 'Customer123');
     const store = await s.storefront.resolveStore('greenbasket');
     const product = (await s.storefront.listProducts(store.id)).find((p) => p.productType === 'simple' && (p.stockQuantity ?? 0) > 0)!;
     const { order, nextAction } = await s.checkout
@@ -362,8 +385,9 @@ describe('security invariants from the brief', () => {
     await rejectsWith(s.orders.updateStatus(delivered.id, 'confirmed', { idempotencyKey: newIdempotencyKey('t') }), 'CONFLICT');
   });
 
-  it('never lets a customer or guest set payment status', async () => {
-    // Guest: a wallet reference only moves the attempt to pending_verification/verification by the server.
+  it('never lets a customer set payment status directly', async () => {
+    await s.auth.signIn('customer@bazarhq.test', 'Customer123');
+    // The customer only submits a reference; the server decides payment status.
     const store = await s.storefront.resolveStore('greenbasket');
     const product = (await s.storefront.listProducts(store.id)).find((p) => p.productType === 'simple' && (p.stockQuantity ?? 0) > 0)!;
     const { order } = await s.checkout.placeOrder({

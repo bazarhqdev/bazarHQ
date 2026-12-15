@@ -3,7 +3,7 @@
  * Smoke-tests the main Merchant Web flows against a running build (mock data):
  * onboarding a new merchant, publishing gate, product creation, stock
  * adjustment, order transitions and cancellation, payment toggles, tickets,
- * returns + refunds and delivery-history export; Customer guest checkout
+ * returns + refunds and delivery-history export; Customer authenticated checkout
  * (COD + bKash), tracking, returns and tickets; Super Admin login + TOTP,
  * suspension, dual-approval policies, disputes and theme deletion rules.
  *   BASE_URL=http://localhost:3000 node scripts/e2e-web-flows.mjs
@@ -231,7 +231,7 @@ const cpage = await cctx.newPage();
 cpage.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 cpage.setDefaultTimeout(12000);
 globalThis.activePage = cpage;
-let guestOrder = '';
+let customerOrder = '';
 
 async function addFirstProduct(store) {
   await cpage.goto(`${BASE}/store/${store}/products?sort=price_asc`);
@@ -240,9 +240,9 @@ async function addFirstProduct(store) {
   await cpage.getByText('Added to cart').waitFor();
 }
 
-async function checkoutAsGuest(store, method) {
+async function checkoutAsCustomer(store, method) {
   await cpage.goto(`${BASE}/store/${store}/checkout`);
-  await cpage.getByLabel('Full name').fill('E2E Guest');
+  await cpage.getByLabel('Full name').fill('E2E Customer');
   await cpage.getByLabel('Phone').fill('01712345000');
   await cpage.getByLabel('Address').fill('House 9, Road 2, Banani');
   await cpage.getByLabel('District').selectOption('Dhaka');
@@ -289,9 +289,22 @@ await step('customer: compare up to 3 products from one store', async () => {
   await cpage.getByRole('region', { name: 'Compare products' }).waitFor({ state: 'detached' });
 });
 
-await step('customer: guest COD checkout creates an order and clears that cart only', async () => {
-  guestOrder = await checkoutAsGuest('greenbasket', 'Cash on Delivery');
-  if (!/^ORD-\d{8}-BHQ\d{6}$/.test(guestOrder)) throw new Error(`bad order id ${guestOrder}`);
+await step('customer: guest checkout requires login; cart survives sign-in', async () => {
+  await cpage.goto(`${BASE}/store/greenbasket/checkout`);
+  await cpage.getByRole('heading', { name: 'Sign in to checkout' }).waitFor();
+  if (await cpage.getByRole('button', { name: /Place order/ }).count()) throw new Error('guest can still place order');
+  await cpage.getByRole('link', { name: 'Sign in to place order' }).click();
+  await cpage.waitForURL('**/login?next=**');
+  await cpage.getByLabel('Email').fill('customer@bazarhq.test');
+  await cpage.getByLabel(/^Password/).fill('Customer123');
+  await cpage.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await cpage.waitForURL('**/store/greenbasket/checkout');
+  await cpage.getByLabel('Full name').waitFor(); // the previously saved cart is still here
+});
+
+await step('customer: signed-in COD checkout creates an order and clears that cart only', async () => {
+  customerOrder = await checkoutAsCustomer('greenbasket', 'Cash on Delivery');
+  if (!/^ORD-\d{8}-BHQ\d{6}$/.test(customerOrder)) throw new Error(`bad order id ${customerOrder}`);
   await cpage.goto(`${BASE}/cart`);
   await cpage.getByText('Tech World', { exact: true }).waitFor();
   if (await cpage.getByText('Green Basket', { exact: true }).count()) throw new Error('green basket cart not cleared');
@@ -299,7 +312,7 @@ await step('customer: guest COD checkout creates an order and clears that cart o
 
 await step('customer: invalid phone blocks the delivery step', async () => {
   await cpage.goto(`${BASE}/store/techworld/checkout`);
-  await cpage.getByLabel('Full name').fill('E2E Guest');
+  await cpage.getByLabel('Full name').fill('E2E Customer');
   await cpage.getByLabel('Phone').fill('12345');
   await cpage.getByLabel('Address').fill('House 9, Road 2, Banani');
   await cpage.getByLabel('District').selectOption('Dhaka');
@@ -312,14 +325,14 @@ await step('customer: invalid phone blocks the delivery step', async () => {
 });
 
 await step('customer: bKash order → transaction ID → server-verified payment', async () => {
-  await checkoutAsGuest('techworld', 'bKash');
+  await checkoutAsCustomer('techworld', 'bKash');
   await cpage.getByLabel('Transaction ID').fill('9BX4K2LQ7M');
   await cpage.getByRole('button', { name: 'Submit' }).click();
   await cpage.getByText('Payment verified').first().waitFor();
 });
 
 await step('customer: tracking needs the right phone (privacy-preserving)', async () => {
-  await cpage.goto(`${BASE}/track?order=${guestOrder}`);
+  await cpage.goto(`${BASE}/track?order=${customerOrder}`);
   await cpage.getByLabel('Phone number').fill('01999999999');
   await cpage.getByRole('button', { name: 'Track' }).click();
   await cpage
@@ -333,11 +346,6 @@ await step('customer: tracking needs the right phone (privacy-preserving)', asyn
 });
 
 await step('customer: signed-in return request + ticket', async () => {
-  await cpage.goto(`${BASE}/login`);
-  await cpage.getByLabel('Email').fill('customer@bazarhq.test');
-  await cpage.getByLabel(/^Password/).fill('Customer123');
-  await cpage.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await cpage.waitForURL('**/customer');
   await cpage.goto(`${BASE}/orders`);
   await cpage.getByRole('tab', { name: 'Delivered' }).click();
   await cpage.locator('main a[href^="/orders/"]').first().waitFor();
